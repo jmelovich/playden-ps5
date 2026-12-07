@@ -1245,6 +1245,28 @@ bool FilesystemPackageInstaller::TitleOwned(
   return IsDirectoryNoSymlink(paths.title) && MarkerIdentifies(paths.title / kTitleOwner, record, "title");
 }
 
+// Steam Input (steam/steam_input_patcher.h, a private build): a title file the patcher replaced is still current.
+// It is when /data/scinput/runtime/patch.txt has a rule for this path and this kit file's stock digest, and the file
+// has that rule's replacement size; the patcher only ever writes a replacement that matched its digest.
+namespace {
+bool SteamInputReplacement(const std::string& relative, const std::string& stock_sha256, std::uint64_t size) {
+  FILE* file = std::fopen("/data/scinput/runtime/patch.txt", "rb");
+  if (!file) return false;
+  char line[1100];
+  bool found = false;
+  while (!found && std::fgets(line, sizeof(line), file)) {
+    char path[512], stock[80], replacement[256], fresh[80];
+    unsigned long long stock_size = 0, replacement_size = 0;
+    if (line[0] == '#' || std::sscanf(line, "%511s %llu %79s %255s %llu %79s", path, &stock_size, stock, replacement,
+                                      &replacement_size, fresh) != 6)
+      continue;
+    found = relative == path && stock_sha256 == stock && size == replacement_size;
+  }
+  std::fclose(file);
+  return found;
+}
+}  // namespace
+
 bool FilesystemPackageInstaller::TitleFilesMatch(
     const RuntimeInstall& record, const ResolvedPaths& paths) const {
   if (!IsDirectoryNoSymlink(paths.title)) return false;
@@ -1262,7 +1284,9 @@ bool FilesystemPackageInstaller::TitleFilesMatch(
     // still current; the title shell checks no title file's mode. A file missing a bit (execute) is not.
     const auto mode = FileMode(path, &mode_ok);
     if (!PathComponentsHaveNoSymlink(paths.title, mapping.destination_relative, true) ||
-        !IsRegularNoSymlink(path) || size_error || size != mapping.file->size ||
+        !IsRegularNoSymlink(path) || size_error ||
+        (size != mapping.file->size &&
+         !SteamInputReplacement(mapping.destination_relative, mapping.file->sha256, size)) ||
         !mode_ok || (mode & mapping.file->mode) != mapping.file->mode)
       return false;
     times.Add("checks", since);
