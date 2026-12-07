@@ -9,6 +9,7 @@
 #include "homebrew/gog_wiring.hpp"
 #include "runtime/private_directories.h"
 #include "steam/controller_layout_cache.h"
+#include "steam/steam_input_patcher.h"
 #include "steam/install_volumes.h"
 #include "installs/game_move.h"
 #include "stores/local/copy_runner.h"
@@ -1333,6 +1334,12 @@ int main() {
             },
             "/data/scinput", [](const std::string& line) { playden::app::AppendLogLine(log_root, "steam-cm.log", line); });
         controller_layouts.Start();
+        // Steam Input in every game: the title shell and Vulkan driver of each title, by the rules in
+        // /data/scinput/runtime/patch.txt (steam/steam_input_patcher.h).
+        playden::steam::SteamInputPatcher steam_input_patcher(
+            "/data/homebrew", "/data/scinput/runtime", "FAKE78",
+            [](const std::string& line) { playden::app::AppendLogLine(log_root, "install.log", line); });
+        steam_input_patcher.Start();
         // Steam friends, online-steam only: kept on the shared session, read by the friends worker.
         std::unique_ptr<playden::steam::CmClient> friends_cm;
         std::unique_ptr<playden::LocalSessionRepository> friends_sessions;
