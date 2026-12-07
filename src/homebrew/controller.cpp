@@ -1777,6 +1777,7 @@ void Controller::TickRuntime() {
     for (const auto& view : snapshot.installs) if (view.game == id) record = &view;
     const auto refusal = snapshot.refusals.find(NumberIn(snapshot, id));
     game.has_title = record != nullptr;
+    if (record) game.title_id = record->title_id;
     if (record) {
       game.failure_code = record->failure_code;
       game.recipe_id = record->recipe_id;

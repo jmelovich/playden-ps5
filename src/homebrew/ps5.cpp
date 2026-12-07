@@ -8,6 +8,7 @@
 #include "homebrew/controller.hpp"
 #include "homebrew/gog_wiring.hpp"
 #include "runtime/private_directories.h"
+#include "steam/controller_layout_cache.h"
 #include "steam/install_volumes.h"
 #include "installs/game_move.h"
 #include "stores/local/copy_runner.h"
@@ -1316,6 +1317,22 @@ int main() {
         };
         workshop_config.log = [](const std::string& line) { playden::app::AppendLogLine(log_root, "install.log", line); };
         playden::steam::WorkshopListingService workshop_listing(workshop_sessions, std::move(workshop_config));
+        // Community controller layouts for the Steam Input overlay in the games (steam/controller_layout_cache.h).
+        playden::steam::CmClient layouts_cm(paths.trust_store, library_storage);
+        layouts_cm.SetOwner("layouts");
+        layouts_cm.SetSharedSession(steam_cm);
+        playden::LocalSessionRepository layouts_sessions(user_root, {}, &session_vault);
+        playden::steam::ControllerLayoutCache controller_layouts(
+            layouts_cm, layouts_sessions, paths.trust_store,
+            [&installs] {
+                std::vector<std::uint32_t> apps;
+                const auto snapshot = installs.Snapshot();
+                for (const auto& game : snapshot.installed)
+                    if (game.available && game.id.steam_app()) apps.push_back(*game.id.steam_app());
+                return apps;
+            },
+            "/data/scinput", [](const std::string& line) { playden::app::AppendLogLine(log_root, "steam-cm.log", line); });
+        controller_layouts.Start();
         // Steam friends, online-steam only: kept on the shared session, read by the friends worker.
         std::unique_ptr<playden::steam::CmClient> friends_cm;
         std::unique_ptr<playden::LocalSessionRepository> friends_sessions;

@@ -344,6 +344,7 @@ struct LiveRuntimeGame {
     std::string play_refusal;
     // Uninstall removes the game's PS5 title first; has_title says there is one.
     bool has_title = false;
+    std::string title_id;  // its PS5 title ("FAKE78002"), for Steam Input's layout file; empty without a title
     std::string uninstall_status;  // e.g. "Syncing saves…", "Removing PS5 title…"; empty when idle
     // How far the current copy or deletion is (0–1); absent when it cannot be measured.
     std::optional<float> progress;

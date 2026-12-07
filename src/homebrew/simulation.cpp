@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "homebrew/simulation.hpp"
+#include "homebrew/steam_input_page.hpp"
 #include "platform/random_id.h"
 #include "platform/usb_mount.h"
 #include "runtime/game_probe.h"
@@ -971,7 +972,7 @@ std::string action_label(const std::string& key) {
         {"cloud-use-local", "Use console saves"}, {"cloud-confirm-account", "Use this account"},
         {"cloud-confirm-account-all", "Upload all"},
         {"saves-delete-confirm", "Delete saves"}, {"manage-saves", "Manage saves"}, {"saves-leftover-confirm", "Remove"}, {"saves-quit-anyway", "Play without syncing"},
-        {"install-confirm", "Install"}, {"install-version", "Version"}, {"install-language", "Language"}, {"install-dlc", "DLC"}, {"install-dlc-all", "All DLC"}, {"install-dlc-done", "Done"}, {"manage-dlc", "Manage DLC…"}, {"manage-dlc-apply", "Apply changes"}, {"workshop-items", "Workshop items…"}, {"workshop-apply", "Apply changes"}, {"workshop-retry", "Try again"}, {"heading-manage-dlc-installed", "Installed"}, {"heading-manage-dlc-other", "Not installed"}, {"heading-dlc-included", "Included"}, {"heading-dlc-optional", "Optional"}, {"update-confirm", "Download and install"}, {"storage-picker", "Change storage…"},
+        {"install-confirm", "Install"}, {"install-version", "Version"}, {"install-language", "Language"}, {"install-dlc", "DLC"}, {"install-dlc-all", "All DLC"}, {"install-dlc-done", "Done"}, {"manage-dlc", "Manage DLC…"}, {"manage-dlc-apply", "Apply changes"}, {"workshop-items", "Workshop items…"}, {"steam-input", "Steam Input…"}, {"workshop-apply", "Apply changes"}, {"workshop-retry", "Try again"}, {"heading-manage-dlc-installed", "Installed"}, {"heading-manage-dlc-other", "Not installed"}, {"heading-dlc-included", "Included"}, {"heading-dlc-optional", "Optional"}, {"update-confirm", "Download and install"}, {"storage-picker", "Change storage…"},
         {"value-edit", "Edit…"}, {"value-reset", "Reset to recipe"}, {"override-add", "Add an override…"},
         {"unlock-setting", "Change anyway"}, {"export-recipe", "Export as file"}, {"share-recipe", "Share recipe"},
         {"share-send", "Send"}, {"share-send-confirm", "Send"}, {"share-vote", "👍 Vote for it instead"}, {"vote-up", "👍 Good"},
@@ -14802,6 +14803,14 @@ void Simulation::activate() {
         const auto offered = manage_dlc(game);
         if (std::any_of(offered.begin(), offered.end(), [&manage_app](const GameDlc& dlc) { return dlc.id == *manage_app; }))
             manage_dlc_choice_[*manage_app] = !manage_dlc_on(game, *manage_app);
+    } else if (action_name == "steam-input") {
+        const auto game = state_.navigation.selected_game_id;
+        const auto runtime = state_.runtime_games.find(game);
+        const auto* found = find_game(state_, game);
+        if (runtime != state_.runtime_games.end() && !runtime->second.title_id.empty() && game.steam_app()) {
+            SteamInputPage::Get().Open(runtime->second.title_id, *game.steam_app(), found ? found->title : "");
+            open_modal({"steam-input", "Steam Input", state_.navigation.focus_key, {"cancel"}, 0, false});
+        }
     } else if (action_name == "workshop-items") {
         const auto game = state_.navigation.selected_game_id;
         if (workshop_offered(game) && workshop_blocker(game).empty()) open_workshop_items(game);
@@ -16077,6 +16086,12 @@ bool Simulation::action(const std::string& logical_action, bool repeat) {
         state_.navigation.modals.back().id == "layout-templates" &&
         state_.navigation.focus_key.rfind("layout-template-my-", 0) == 0) {
         open_my_template_menu(state_.navigation.focus_key.substr(16));
+        rebuild_view();
+        return true;
+    }
+    // Steam Input's pages take every button while they are open (Circle on their first page closes them).
+    if (!state_.editor.active && !state_.navigation.modals.empty() && state_.navigation.modals.back().id == "steam-input") {
+        if (!SteamInputPage::Get().Action(logical_action)) close_modal();
         rebuild_view();
         return true;
     }
@@ -18780,6 +18795,9 @@ std::vector<std::string> Simulation::details_context_actions() const {
     if (set_up && manage_dlc_offered(selected)) actions.push_back("manage-dlc");
     // A Steam game's Workshop items: the player's subscriptions, downloaded into its bottle (#856).
     if (set_up && workshop_offered(selected)) actions.push_back("workshop-items");
+    // Steam Input's controller settings for the game: the same pages as the ... button's overlay in it.
+    if (set_up && selected.steam_app() && runtime != state_.runtime_games.end() && !runtime->second.title_id.empty())
+        actions.push_back("steam-input");
     // The game's saves in the Saves tab; only a store with cloud saves has the link (imported and GOG games have none).
     if (live() && is_installed(state_, selected) && Traits(selected.store).cloud_saves) actions.push_back("manage-saves");
     // An installed game can move to another drive; imported games have Copy or Move into Playden instead.

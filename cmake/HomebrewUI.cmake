@@ -252,6 +252,10 @@ target_include_directories(playden_hui PUBLIC
 
 add_library(playden_homebrew_model STATIC
     "${CMAKE_SOURCE_DIR}/src/homebrew/simulation.cpp"
+    "${CMAKE_SOURCE_DIR}/src/homebrew/steam_input_page.cpp"
+    "${CMAKE_SOURCE_DIR}/src/homebrew/steam_input/pw_sc_overlay.c"
+    "${CMAKE_SOURCE_DIR}/src/homebrew/steam_input/pw_sc_input.c"
+    "${CMAKE_SOURCE_DIR}/src/homebrew/steam_input/pw_vdf.c"
     "${CMAKE_SOURCE_DIR}/src/homebrew/layout_editor.cpp"
     "${CMAKE_SOURCE_DIR}/src/homebrew/storage_sim.cpp"
     "${CMAKE_SOURCE_DIR}/src/homebrew/queue_layout.cpp"

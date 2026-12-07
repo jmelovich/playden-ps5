@@ -8,6 +8,7 @@
 #include "homebrew/browse.hpp"
 #include "homebrew/focus_motion.hpp"
 #include "homebrew/layout_editor.hpp"
+#include "homebrew/steam_input_page.hpp"
 #include "homebrew/qr.hpp"
 #include "homebrew/queue_layout.hpp"
 #include "homebrew/simulation.hpp"
@@ -4403,6 +4404,8 @@ class Render::Impl
             }
             else if (modal.id == "controller-layout")
                 draw_layout_editor(view);
+            else if (modal.id == "steam-input")
+                draw_steam_input();
             else
                 draw_sheet_overlay(view);
             if (state.key_picker.active)
@@ -4761,6 +4764,29 @@ class Render::Impl
 
     // Game settings › Controller layout: the whole screen, the inputs listed on the left and what the focused one
     // does on the right, with the legends over it (the footer is under this screen).
+    // Steam Input's pages (homebrew/steam_input_page.hpp): their picture, uploaded when it changed, scaled to the
+    // screen's height over the background.
+    std::uint32_t steam_input_texture_ = 0;
+    void draw_steam_input()
+    {
+        auto &page = SteamInputPage::Get();
+        bool changed = false;
+        const std::uint32_t *pixels = page.Pixels(&changed);
+        if (changed || steam_input_texture_ == 0)
+        {
+            if (steam_input_texture_ != 0)
+                glDeleteTextures(1, &steam_input_texture_);
+            steam_input_texture_ = renderer_.batch().create_texture(page.width(), page.height(),
+                                                                     reinterpret_cast<const std::uint8_t *>(pixels));
+        }
+        overlay_.rounded_rect({0.0F, 0.0F, kWidth, kHeight}, 0.0F, kBackground);
+        const float scale = kHeight / static_cast<float>(page.height());
+        const float w = static_cast<float>(page.width()) * scale;
+        if (steam_input_texture_ != 0)
+            overlay_.image(steam_input_texture_, {(kWidth - w) / 2.0F, 0.0F, w, kHeight}, gfx::kFullUv,
+                           gfx::Color{1.0F, 1.0F, 1.0F, 1.0F}, 0.0F);
+    }
+
     void draw_layout_editor(const ViewData &view)
     {
         const float ease = overlay_transition_.enter();

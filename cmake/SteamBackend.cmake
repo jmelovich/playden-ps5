@@ -165,6 +165,7 @@ add_library(playden_steam_cm STATIC
     "${CMAKE_SOURCE_DIR}/src/steam/backend/cm_friends_source.cpp"
     "${CMAKE_SOURCE_DIR}/src/steam/backend/collections_client.cpp"
     "${CMAKE_SOURCE_DIR}/src/steam/backend/workshop_client.cpp"
+    "${CMAKE_SOURCE_DIR}/src/steam/backend/controller_layouts.cpp"
     "${CMAKE_SOURCE_DIR}/src/steam/backend/workshop_items.cpp"
     "${CMAKE_SOURCE_DIR}/src/steam/backend/workshop_legacy.cpp"
     "${CMAKE_SOURCE_DIR}/src/steam/backend/workshop_listing_service.cpp"
