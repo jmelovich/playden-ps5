@@ -6,8 +6,8 @@
 //   <path in the title folder> <stock size> <stock sha256> <replacement file> <replacement size> <replacement sha256>
 // A title's file is replaced only when it is exactly the stock file a rule names (a later kit's file, or one already
 // replaced, is left alone), only from a replacement that matches its own digest, never in a running title or one
-// written in the last minute, and the stock file is kept beside it as <file>.orig. Runs at start and every few
-// minutes, so new installs, Repair and game updates are covered.
+// written in the last minute, and the stock file is kept beside it as <file>.orig. Every title once when Playden
+// starts, and a title again right before Play launches it, so new installs, Repair and game updates are covered.
 // Copyright (c) 2026 Playden contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
@@ -44,17 +44,21 @@ class SteamInputPatcher {
   // prefix (Playden's games, "FAKE78").
   SteamInputPatcher(std::string homebrew, std::string runtime, std::string prefix, LogFn log);
   ~SteamInputPatcher();
+  // The pass over every title, once, on its own thread a little after Playden starts.
   void Start();
-  // One pass over every title; returns how many files were replaced. Public for tests.
+  // One pass over every title; returns how many files were replaced.
   int PatchAll();
+  // One title, right before it launches (Playden has finished writing it): returns how many files were replaced.
+  int PatchTitle(const std::string& title_id);
 
  private:
   void Run();
   bool PatchFile(const std::string& title_dir, const SteamInputPatchRule& rule);
+  int PatchTitles(const std::vector<std::string>& titles, bool launching);
   std::string homebrew_, runtime_, prefix_;
   LogFn log_;
   std::atomic<bool> cancel_{false};
-  std::mutex mutex_;
+  std::mutex mutex_, pass_mutex_;
   std::condition_variable wake_;
   std::thread thread_;
 };

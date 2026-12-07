@@ -15,7 +15,6 @@ namespace playden::steam {
 namespace {
 
 constexpr auto kFirstDelay = std::chrono::seconds(20);
-constexpr auto kPass = std::chrono::minutes(3);
 constexpr std::time_t kQuietSeconds = 60;  // a title Playden wrote this recently may still be being published
 
 bool Hex64(const std::string& text) {
@@ -126,12 +125,8 @@ void SteamInputPatcher::Start() {
 void SteamInputPatcher::Run() {
   std::unique_lock<std::mutex> lock(mutex_);
   if (wake_.wait_for(lock, kFirstDelay, [this] { return cancel_.load(); })) return;
-  for (;;) {
-    lock.unlock();
-    (void)PatchAll();
-    lock.lock();
-    if (wake_.wait_for(lock, kPass, [this] { return cancel_.load(); })) return;
-  }
+  lock.unlock();
+  (void)PatchAll();
 }
 
 bool SteamInputPatcher::PatchFile(const std::string& title_dir, const SteamInputPatchRule& rule) {
@@ -154,6 +149,24 @@ bool SteamInputPatcher::PatchFile(const std::string& title_dir, const SteamInput
 }
 
 int SteamInputPatcher::PatchAll() {
+  DIR* dir = ::opendir(homebrew_.c_str());
+  if (!dir) return 0;
+  std::vector<std::string> titles;
+  while (const dirent* entry = ::readdir(dir)) {
+    const std::string name = entry->d_name;
+    if (name.size() == 9 && name.rfind(prefix_, 0) == 0) titles.push_back(name);
+  }
+  ::closedir(dir);
+  return PatchTitles(titles, false);
+}
+
+int SteamInputPatcher::PatchTitle(const std::string& title_id) {
+  if (title_id.size() != 9 || title_id.rfind(prefix_, 0) != 0) return 0;
+  return PatchTitles({title_id}, true);
+}
+
+int SteamInputPatcher::PatchTitles(const std::vector<std::string>& titles, bool launching) {
+  std::lock_guard<std::mutex> passes(pass_mutex_);
   FILE* file = std::fopen((runtime_ + "/patch.txt").c_str(), "rb");
   if (!file) return 0;
   std::string text;
@@ -171,21 +184,14 @@ int SteamInputPatcher::PatchAll() {
     usable.push_back(Size(path, &size) && size == rule.replacement_size && FileSha256(path) == rule.replacement_sha256);
   }
   int patched = 0;
-  DIR* dir = ::opendir(homebrew_.c_str());
-  if (!dir) return 0;
-  std::vector<std::string> titles;
-  while (const dirent* entry = ::readdir(dir)) {
-    const std::string name = entry->d_name;
-    if (name.size() == 9 && name.rfind(prefix_, 0) == 0) titles.push_back(name);
-  }
-  ::closedir(dir);
   for (const auto& title : titles) {
     if (cancel_.load()) break;
     const std::string title_dir = homebrew_ + "/" + title;
     struct stat st {};
     // A running title's files cannot be replaced; it is done on a later pass.
     if (::stat(("/mnt/sandbox/" + title + "_000").c_str(), &st) == 0) continue;
-    if (std::time(nullptr) - NewestChange(title_dir) < kQuietSeconds) continue;
+    // In the start-up pass, a title Playden may still be publishing waits for its launch.
+    if (!launching && std::time(nullptr) - NewestChange(title_dir) < kQuietSeconds) continue;
     for (std::size_t i = 0; i < rules.size(); i++) {
       if (!usable[i]) continue;
       if (PatchFile(title_dir, rules[i])) {

@@ -41,5 +41,9 @@ int main() {
   // a damaged replacement is never used
   put(R + "/new.bin", "STEAM-INPUX"); put(H + "/FAKE78002/bin/eboot.bin", "STOCK"); age(H + "/FAKE78002");
   assert(p.PatchAll() == 0 && get(H + "/FAKE78002/bin/eboot.bin") == "STOCK");
+  // right before Play: a title just written is done at once; another prefix is never touched
+  put(R + "/new.bin", "STEAM-INPUT"); put(H + "/FAKE78002/bin/eboot.bin", "STOCK");
+  assert(p.PatchTitle("FAKE78002") == 1 && get(H + "/FAKE78002/bin/eboot.bin") == "STEAM-INPUT");
+  assert(p.PatchTitle("OTHER0001") == 0 && get(H + "/OTHER0001/bin/eboot.bin") == "STOCK");
   std::puts("steam_input_patcher ok");
 }

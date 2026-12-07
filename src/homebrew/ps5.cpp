@@ -122,6 +122,9 @@ void dispatch(playden::homebrew::Simulation& simulation, const hui::InputFrame& 
 }
 }
 
+// Steam Input in the game about to launch (steam/steam_input_patcher.h); set while the patcher exists.
+static playden::steam::SteamInputPatcher* steam_input_patcher_for_launch = nullptr;
+
 // Title-to-title launch, as Itemzflow does: the target receives argv as its arguments.
 extern "C" {
 int sceLncUtilInitialize(void);
@@ -1044,6 +1047,7 @@ int main() {
             // Play: start a prepared title with its session argument. LncUtil is
             // resolved through the system service module (its static imports are null).
             config.launch_title = [](const std::string& title, const std::vector<std::string>& arguments) {
+                if (steam_input_patcher_for_launch) (void)steam_input_patcher_for_launch->PatchTitle(title);
                 static auto api = [] {
                     auto resolved = playden::ps5::ResolveTitleApi(
                         {sceSysmoduleLoadModuleInternal, sceSysmoduleGetModuleHandleInternal, sceKernelDlsym},
@@ -1335,11 +1339,15 @@ int main() {
             "/data/scinput", [](const std::string& line) { playden::app::AppendLogLine(log_root, "steam-cm.log", line); });
         controller_layouts.Start();
         // Steam Input in every game: the title shell and Vulkan driver of each title, by the rules in
-        // /data/scinput/runtime/patch.txt (steam/steam_input_patcher.h).
+        // /data/scinput/runtime/patch.txt (steam/steam_input_patcher.h): all once at start, each again at its launch.
         playden::steam::SteamInputPatcher steam_input_patcher(
             "/data/homebrew", "/data/scinput/runtime", "FAKE78",
             [](const std::string& line) { playden::app::AppendLogLine(log_root, "install.log", line); });
         steam_input_patcher.Start();
+        steam_input_patcher_for_launch = &steam_input_patcher;
+        struct ForgetPatcher {
+            ~ForgetPatcher() { steam_input_patcher_for_launch = nullptr; }
+        } forget_patcher;
         // Steam friends, online-steam only: kept on the shared session, read by the friends worker.
         std::unique_ptr<playden::steam::CmClient> friends_cm;
         std::unique_ptr<playden::LocalSessionRepository> friends_sessions;
